@@ -18,7 +18,7 @@ from .utils import (
 )
 from .pin_model import PinRobotModel
 from .download import download_with_rsync
-
+from tqdm import tqdm
 
 def compute_hash(identify):
     parts_hash = []
@@ -118,6 +118,43 @@ class Vis:
         self.update_element(
             identify=["box", color, opacity, scale],
             param={"mesh": box, "color": color, "opacity": opacity},
+            idx=idx,
+            mesh_pose=mesh_pose,
+        )
+        return
+
+    def arrow(
+        self,
+        trans: Union[np.ndarray, torch.tensor],  # (3, )
+        rot: Union[np.ndarray, torch.tensor],  # (3, 3)
+        width: int = 0.1,
+        length: float = 0.01,
+        color = 'red',
+        opacity = 1.0,
+        idx: int = None,
+        name = None,
+        axis = '+x'
+    ):
+        direction = {
+            '+x': np.array([1, 0, 0]),
+            '+y': np.array([0, 1, 0]),
+            '+z': np.array([0, 0, 1]),
+            '-x': np.array([-1, 0, 0]),
+            '-y': np.array([0, -1, 0]),
+            '-z': np.array([0, 0, -1]),
+        }[axis]
+        trans = to_numpy(trans)
+        rot = to_numpy(rot)
+        arrow_x = pv.Arrow(
+            start=np.zeros(3),
+            direction=direction,
+            tip_length=length,
+            scale=width,
+        )
+        mesh_pose = np.block([[rot, trans[:, None]], [np.zeros(3), 1]])
+        self.update_element(
+            identify=["arrow_x", color, length, width, 1.0],
+            param={"mesh": arrow_x, "color": color, "opacity": 0.1},
             idx=idx,
             mesh_pose=mesh_pose,
         )
@@ -287,6 +324,7 @@ class Vis:
         color: str = None,
         name: str = None,
         idx: int = None,
+        opacity = 1.0
     ):
         color = "green" if color is None else color
         width = 1 if width is None else width
@@ -375,6 +413,18 @@ class Vis:
                         name=o["name"],
                         idx=idx,
                     )
+                if o["type"] == "arrow":
+                    self.arrow(
+                        trans=o["trans"],
+                        rot=o["rot"],
+                        width=o["width"],
+                        length=o["length"],
+                        name=o["name"],
+                        idx=idx,
+                        opacity=o["opacity"],
+                        color=o["color"],
+                        axis=o["axis"]
+                    )
                 if o["type"] == "plane":
                     self.plane(
                         plane_vec=o["plane"],
@@ -413,6 +463,7 @@ class Vis:
                         color=o["color"],
                         name=o["name"],
                         idx=idx,
+                        opacity=o['opacity']
                     )
                 if o["type"] == "mesh":
                     self.mesh(
@@ -529,27 +580,29 @@ class Vis:
             if scene_id == "":
                 scene_id = self.cur_scene
             self.text_buffer = ""
-        scene_path = self.path + "_" + scene_id
+        scene_path = self.path #+ "_" + scene_id
         return scene_id, scene_path
 
-    def download_elements(self, scene_path=None):
+    def download_elements(self, scene_path=None, remote_dir=None):
         if scene_path is None:
             _, scene_path = self.get_scene_id_path()
-        download_with_rsync(local_dir=scene_path)
+        download_with_rsync(remote_dir=remote_dir, local_dir=scene_path)
 
-    def load_elements(self, scene_id=None, scene_path=None):
+    def load_elements(self, scene_id=None, scene_path=None, show=True):
         if scene_path is None:
             scene_id, scene_path = self.get_scene_id_path()
         self.cur_scene = scene_id
         self.close_last()
         self.read(scene_path)
         self.scene_has_shown = False
-        self.show()
+        if show:
+            self.show()
 
-    def reload_elements(self):
-        scene_id, scene_path = self.get_scene_id_path()
-        self.download_elements(scene_path=scene_path)
-        self.load_elements(scene_id=scene_id, scene_path=scene_path)
+    def reload_elements(self, scene_id=None, remote_dir=None, show=False, download=True):
+        scene_id, scene_path = self.get_scene_id_path(scene_id)
+        if download:
+            self.download_elements(scene_path=scene_path, remote_dir=remote_dir)
+        self.load_elements(scene_id=scene_id, scene_path=scene_path, show=show)
 
     def save_elements(self):
         _, old_scene_path = self.get_scene_id_path(scene_id=self.cur_scene)
@@ -574,9 +627,9 @@ class Vis:
             self.plotter.clear_slider_widgets()
             self.slider = None
 
-    def read_show(self):
+    def read_show(self, scene_id, remote_dir=None, show=False, download=True):
         self.has_shown = False
-        self.reload_elements()
+        self.reload_elements(scene_id, remote_dir, show, download)
 
     def load_show(self):
         self.has_shown = False
@@ -584,12 +637,16 @@ class Vis:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="vis pyvista")
-    parser.add_argument('--remote', type=int, default=0)
-    args = parser.parse_args()
+    uuids = ['4ec88cf6-5963-4e26-865d-c6a77e8ebb39']
+    local_path = os.environ.get("LOCAL_PATH")
+    
+    # for uuid in tqdm(uuids[:1]):
+        # remote_dir = os.path.join(os.environ.get("REMOTE_PATH"), uuid)
+    uuid = uuids[0]
+    remote_dir = os.environ.get("REMOTE_PATH")
+    vis = Vis(local_path, "0")
+    vis.has_shown = False
 
-    vis = Vis("tmp/vis")
-    if args.remote:
-        vis.read_show()
-    else:
-        vis.load_show()
+
+    vis.read_show(uuid, remote_dir, show=True)
+    vis.load_elements(scene_id=uuid, scene_path=os.environ.get("LOCAL_PATH"), show=True)

@@ -56,4 +56,4 @@ for i in tqdm(range(len(hand_arm_qtraj))):
     frame_vis += vis_obj
     all_vis.append(frame_vis)
 
-vis.save(all_vis,"/mnt/afs/danshili/Visualization/outputs/example_traj")
+vis.save(all_vis,"/mnt/afs/DexGraspData/Temp_Visualization/outputs/example_traj")
