@@ -2,3 +2,6 @@
 tmp
 .vscode
 **.egg-info
+storage
+storage/
+vis_pyvista/output

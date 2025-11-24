@@ -16,6 +16,7 @@ from .utils import (
     gen_uuid,
 )
 from .pin_model import PinRobotModel
+from tqdm import tqdm
 
 
 def convert_to_rel_path(path: str) -> str:
@@ -74,6 +75,24 @@ class Vis:
                 radius=radius,
                 trans=trans,
                 name=name,
+            )
+        ]
+
+    @staticmethod
+    def arrow(
+        trans: Union[np.ndarray, torch.tensor],  # (3, )
+        rot: Union[np.ndarray, torch.tensor],  # (3, 3)
+        width: int = 0.1,
+        length: float = 0.01,
+        color = 'red',
+        opacity = 1.0,
+        name = None,
+        axis = '+x'
+    ) -> list:
+        name = gen_uuid() if name is None else name
+        return [
+            dict(
+                type="arrow", trans=trans, rot=rot, width=width, length=length, color=color, opacity=opacity, name=name, axis=axis
             )
         ]
 
@@ -349,13 +368,14 @@ class Vis:
         width: int = None,
         color: str = None,
         name: str = None,
+        opacity: float = 1.0,
     ) -> list:
         color = "green" if color is None else color
         width = 1 if width is None else width
         name = gen_uuid() if name is None else name
 
         p1, p2 = to_numpy(p1), to_numpy(p2)
-        return [dict(type="line", p1=p1, p2=p2, width=width, color=color, name=name)]
+        return [dict(type="line", p1=p1, p2=p2, width=width, color=color, name=name, opacity=opacity)]
 
     @staticmethod
     def mesh(
