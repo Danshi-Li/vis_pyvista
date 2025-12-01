@@ -35,41 +35,31 @@ robot_config = get_robot_cfg("G1")
 urdf_G1 = f"{GX_STORAGE_PATH}/asset/robot/G1/g1_description/g1_29dof_rev_1_0_with_inspire_hand_DFQ.urdf"
 robot = PinRobotModel(urdf_G1)
 
-scene_uids = sorted(os.listdir(f'{GX_STORAGE_PATH}/sim/physics/v5_grasp_physics/'))
+scene_uids = sorted(os.listdir(f'{GX_STORAGE_PATH}/sim/physics/v7_grasp/'))
 scene_uid = random.choice(scene_uids)
 # scene_uid = 'example17369'
 print(scene_uid)
 
-plan_path = f'{GX_STORAGE_PATH}/sim/plan/v5_grasp/{scene_uid}/0/plan.h5'
-plans = ListPlan.load_h5_list(plan_path)
-# retreat_plan_path = f'{GX_STORAGE_PATH}/sim/plan/v5_retreat/{scene_uid}/0/plan.h5'
-# retreat_plans = ListPlan.load_h5_list(retreat_plan_path)
-i_plan= 0
-plan = plans[i_plan]
-# retreat_plan = retreat_plans[i_plan]
-scene_path = f'{GX_STORAGE_PATH}/sim/scene/v5_grasp/{scene_uid}/0/scene.h5'
+scene_path = f'{GX_STORAGE_PATH}/sim/scene/v7_grasp/{scene_uid}/0/scene.h5'
 scenes = ListScene.load_h5_list(scene_path)
-scene = scenes[plan.id_scene.index]
-physics_path = f'{GX_STORAGE_PATH}/sim/physics/v5_grasp_physics/{scene_uid}/0/physics.h5'
+scene = scenes[0]
+physics_path = f'{GX_STORAGE_PATH}/sim/physics/v7_grasp/{scene_uid}/0/physics.h5'
 physicss = ListPhysics.load_h5_list(physics_path)
-physics = physicss[plan.id_scene.index]
-target_idx_in_obj_lst = physics.obj_names.index('target')
-task_path = f'{GX_STORAGE_PATH}/sim/task/v5_grasp/{scene_uid}/0/task.h5'
+physics = physicss[0]
+for i in range(physics.obj_pose.shape[1]):
+    if not (physics.obj_pose[-1,i,:3,3] == 0).all():
+        target_idx_in_obj_lst = i
+task_path = f'{GX_STORAGE_PATH}/sim/task/v7_grasp/{scene_uid}/0/task.h5'
 tasks = ListTask.load_h5_list(task_path)
-task = tasks[plan.id_task.index]
+task = tasks[0]
 vis = Vis()
 all_vis = []
 
-# retreat_plan.traj[0][:,-12:] = physics.traj_state[-1:,-12:]
 len_phys = len(physics.traj_state)
-# physics.traj_state = np.concatenate([physics.traj_state, retreat_plan.traj[0][:,7:]])
-# physics.traj_state_trans = np.concatenate([physics.traj_state_trans, retreat_plan.traj[0][:,:3]])
-# physics.traj_state_rot = np.concatenate([physics.traj_state_rot, quat2rot(retreat_plan.traj[0][:,3:7])])
 for i in tqdm(range(len(physics.traj_state))):
     frame_vis = []
     urdf_G1 = f"{GX_STORAGE_PATH}/asset/robot/G1/g1_description/g1_29dof_rev_1_0_with_inspire_hand_DFQ_pyvista.urdf"
     qpos =physics.traj_state[i]
-    target_pose = plan.target_traj[0][min(i, len(plan.target_traj[0])-1)]
 
     # visualize fitted tabletop
     
@@ -132,16 +122,7 @@ for i in tqdm(range(len(physics.traj_state))):
         qpos_oracle = np.concatenate([qpos_oracle[:34],qpos_oracle[34:41],qpos_oracle[45:47], qpos_oracle[47:49], qpos_oracle[51:], qpos_oracle[49:51], qpos_oracle[41:45]])
         vis_G1 = vis.robot(urdf_G1,qpos=joint_qpos,mesh_type='visual', opacity=1.0,unpack=False, trans=qpos[:3], rot=quat2rot(qpos[3:7]), color='yellow')
         frame_vis += vis_G1
-        
-        oracle_trans = physics.traj_state_trans[min(i,len(physics.traj_state)-1)]
-        oracle_rot = physics.traj_state_rot[min(i,len(physics.traj_state)-1)]
-        vis_G1_oracle = vis.robot(urdf_G1,qpos=qpos_oracle,mesh_type='visual', opacity=1.0,unpack=False, trans=qpos[:3], rot=quat2rot(qpos[3:7]))
-        frame_vis += vis_G1_oracle
 
-        box_scale = np.array([0.05,0.05,0.05])
-        # import pdb;pdb.set_trace()
-        vis_target_box = vis.box(scale=box_scale, trans=target_pose[:3,3], rot=target_pose[:3,:3], color='black')
-        frame_vis += vis_target_box
     else:
         joint_qpos = qpos
         joint_qpos = np.concatenate([joint_qpos[:34],joint_qpos[34:41],joint_qpos[45:47], joint_qpos[47:49], joint_qpos[51:], joint_qpos[49:51], joint_qpos[41:45]])

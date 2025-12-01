@@ -7,6 +7,7 @@ import torch
 import json
 from tqdm import tqdm
 import random
+import glob
 from pathlib import Path
 from scipy.spatial.transform import Rotation as R
 from vis_pyvista.utils import quaternion_to_matrix
@@ -84,8 +85,10 @@ for i in tqdm(range(len(gt_traj))):
     for obj_dict in room_cfg:
         mesh_path = f'{room_dir}/mesh/{obj_dict["obj"]}'
         if mesh_path.split('/')[-1] == table_path.split('/')[-1]:
-            vis_obstacle = vis.mesh(path=mesh_path,color='red',rot=table_meta['table_pose'][:3,:3], trans=table_meta['table_pose'][:3,3], opacity=1.0, scale=table_meta["table_scale"])
-            frame_vis += vis_obstacle
+            table_pieces = glob.glob(mesh_path.replace('.obj','ConvexHulls/*.obj'))
+            for piece in table_pieces:
+                vis_obstacle = vis.mesh(path=piece,color='red',rot=table_meta['table_pose'][:3,:3], trans=table_meta['table_pose'][:3,3], opacity=1.0, scale=table_meta["table_scale"])
+                frame_vis += vis_obstacle
 
     qpos_gt = np.concatenate([
         gt_traj[i,7:7+22],
@@ -147,9 +150,9 @@ for i in tqdm(range(len(gt_traj))):
     interact_T_rollout = interact_rollout_traj[i,:3]
     interact_R_rollout = quat2rot(interact_rollout_traj[i,3:7])
     vis_gt = vis.robot(urdf_G1,qpos=qpos_gt,mesh_type='visual', opacity=1.0,trans=T_gt, rot=R_gt, color=stage_color_dict[traj_flags[np.clip(i-15,0,len(traj_flags)-1)]])
-    vis_rollout = vis.robot(urdf_G1,qpos=qpos_rollout,mesh_type='visual', opacity=1.0,trans=T_rollout, rot=R_rollout, color='pink')
-    vis_interact_rollout = vis.robot(urdf_G1,qpos=interact_qpos_rollout,mesh_type='visual', opacity=1.0,trans=interact_T_rollout, rot=interact_R_rollout, color='green')
-    vis_mesh = vis.mesh(path='/DATA/disk0/Workspace/Dexonomy-private/assets/object/ycb_bench/077_rubiks_cube/mesh/simplified.obj',scale=np.array([0.07,0.07,0.07]),trans=target_T,rot=target_R, color='green')
+    vis_rollout = vis.robot(urdf_G1,qpos=qpos_rollout,mesh_type='visual', opacity=0.5,trans=T_rollout, rot=R_rollout, color='pink')
+    vis_interact_rollout = vis.robot(urdf_G1,qpos=interact_qpos_rollout,mesh_type='visual', opacity=0.5,trans=interact_T_rollout, rot=interact_R_rollout, color='green')
+    vis_mesh = vis.mesh(path='/DATA/disk0/Workspace/Dexonomy-private/assets/object/ycb_bench/077_rubiks_cube/mesh/simplified.obj',scale=np.array([0.07,0.07,0.07]),trans=target_T,rot=target_R, color='cyan')
     # frame_vis += vis_gt
     frame_vis += vis_interact_rollout
     frame_vis += vis_rollout
